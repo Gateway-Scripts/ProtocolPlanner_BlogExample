@@ -1,0 +1,112 @@
+﻿<UserControl x:Class="ProtocolPlanner.Views.MainView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
+             xmlns:local="clr-namespace:ProtocolPlanner.Views"
+             xmlns:converters="clr-namespace:ProtocolPlanner.Converters"
+             mc:Ignorable="d" 
+             d:DesignHeight="450" d:DesignWidth="800">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <converters:BoolVisibilityConverter x:Key="localBoolVisibilityConverter"/>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="../Themes/AppTheme.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
+    <Grid Background="{StaticResource PrimaryBrush}">
+        <!-- Define grid layout -->
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="2*"/>
+            <ColumnDefinition Width="3*"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- Clinical Protocol Section -->
+        <StackPanel Grid.Row="0" Grid.Column="0" Margin="10">
+            <TextBlock Text="Select Clinical Protocol:" FontWeight="Bold"/>
+            <ComboBox ItemsSource="{Binding ClinicalProtocols}" SelectedItem="{Binding SelectedClinicalProtocol}" Width="200" Margin="0,5,0,10"
+                      DisplayMemberPath="Preview.ID"/>
+
+            <Grid Margin="0,5,0,10">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+
+                <!-- Plan Name -->
+                <TextBlock Text="Plan Name:" Grid.Row="0" Grid.Column="0" FontWeight="Bold" Margin="5"/>
+                <TextBlock Text="{Binding ClinicalProtocolDetails.PlanName}" Grid.Row="0" Grid.Column="1" Margin="5"/>
+
+                <!-- Dose Per Fraction -->
+                <TextBlock Text="Dose/Fraction:" Grid.Row="1" Grid.Column="0" FontWeight="Bold" Margin="5"/>
+                <TextBlock Text="{Binding ClinicalProtocolDetails.DosePerFraction}" Grid.Row="1" Grid.Column="1" Margin="5"/>
+
+                <!-- Number of Fractions -->
+                <TextBlock Text="Fractions:" Grid.Row="2" Grid.Column="0" FontWeight="Bold" Margin="5"/>
+                <TextBlock Text="{Binding ClinicalProtocolDetails.NumberOfFractions}" Grid.Row="2" Grid.Column="1" Margin="5"/>
+
+                <!-- Machine -->
+                <TextBlock Text="Machine:" Grid.Row="3" Grid.Column="0" FontWeight="Bold" Margin="5"/>
+                <TextBlock Text="{Binding ClinicalProtocolDetails.Machine}" Grid.Row="3" Grid.Column="1" Margin="5"/>
+
+                <!-- Target ID -->
+                <TextBlock Text="Target ID:" Grid.Row="4" Grid.Column="0" FontWeight="Bold" Margin="5"/>
+                <TextBlock Text="{Binding ClinicalProtocolDetails.TargetID}" Grid.Row="4" Grid.Column="1" Margin="5"/>
+            </Grid>
+
+            <Button Content="Generate Plan" Command="{Binding GeneratePlanCommand}" Width="150" Margin="0,5,0,10"/>
+        </StackPanel>
+
+        <!-- RapidPlan Section -->
+        <StackPanel Grid.Row="0" Grid.Column="1" Margin="10">
+            <TextBlock Text="Select RapidPlan Model:" FontWeight="Bold"/>
+            <ComboBox ItemsSource="{Binding RapidPlanModels}" SelectedItem="{Binding SelectedRapidPlanModel}" Width="200" Margin="0,5,0,10"/>
+
+            <TextBlock Text="Structure Matches:" FontWeight="Bold"/>
+            <ItemsControl ItemsSource="{Binding StructureMatches}" Margin="0,5,0,10">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <TextBlock Text="{Binding StructureName}"/>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <Button Content="Perform DVH Estimation" Command="{Binding PerformDVHEstimationCommand}" Width="200" Margin="0,5,0,10"/>
+        </StackPanel>
+
+        <!-- Optimization and Dose Calculation Section -->
+        <StackPanel Grid.Row="1" Grid.ColumnSpan="2" Orientation="Vertical" Margin="10">
+            <StackPanel Orientation="Horizontal" Margin="0,5,0,10">
+                <Button Content="Optimize" Command="{Binding OptimizeCommand}" Width="150"/>
+                <TextBlock Text="✔" Visibility="{Binding IsOptimizationSuccessful, Converter={StaticResource localBoolVisibilityConverter}}" Foreground="Green" Margin="10,0,0,0"/>
+            </StackPanel>
+
+            <StackPanel Orientation="Horizontal" Margin="0,5,0,10">
+                <Button Content="Calculate Dose" Command="{Binding CalculateDoseCommand}" Width="150"/>
+                <TextBlock Text="✔" Visibility="{Binding IsDoseCalculationSuccessful, Converter={StaticResource localBoolVisibilityConverter}}" Foreground="Green" Margin="10,0,0,0"/>
+            </StackPanel>
+
+            <DataGrid ItemsSource="{Binding DoseMetrics}" AutoGenerateColumns="False" Height="200" Margin="0,5,0,10">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="Structure ID" Binding="{Binding StructureID}"/>
+                    <DataGridTextColumn Header="Metric" Binding="{Binding Metric}"/>
+                    <DataGridTextColumn Header="Tolerance" Binding="{Binding Tolerance}"/>
+                    <DataGridTextColumn Header="Value" Binding="{Binding Value}"/>
+                    <DataGridTextColumn Header="Evaluation" Binding="{Binding Evaluation}"/>
+                </DataGrid.Columns>
+            </DataGrid>
+        </StackPanel>
+    </Grid>
+</UserControl>
