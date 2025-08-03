@@ -72,23 +72,35 @@
         <!-- RapidPlan Section -->
         <StackPanel Grid.Row="0" Grid.Column="1" Margin="10">
             <TextBlock Text="Select RapidPlan Model:" FontWeight="Bold"/>
-            <ComboBox ItemsSource="{Binding RapidPlanModels}" SelectedItem="{Binding SelectedRapidPlanModel}" Width="200" Margin="0,5,0,10"/>
+            <ComboBox ItemsSource="{Binding RapidPlanModels}" SelectedItem="{Binding SelectedRapidPlanModel}" Width="200" Margin="0,5,0,10">
+                <ComboBox.ItemTemplate>
+                    <DataTemplate>
+                        <TextBlock>
+                            <Run Text="{Binding Name, Mode=OneWay}"/>
+                            <Run Text="{Binding TreatmentSite, Mode=OneWay}"/>
+                        </TextBlock>
+                    </DataTemplate>
+                </ComboBox.ItemTemplate>
+            </ComboBox>
 
-            <TextBlock Text="Structure Matches:" FontWeight="Bold"/>
+            <!--<TextBlock Text="Structure Matches:" FontWeight="Bold"/>
             <ItemsControl ItemsSource="{Binding StructureMatches}" Margin="0,5,0,10">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
                         <TextBlock Text="{Binding StructureName}"/>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
-            </ItemsControl>
+            </ItemsControl>-->
 
-            <Button Content="Perform DVH Estimation" Command="{Binding PerformDVHEstimationCommand}" Width="200" Margin="0,5,0,10"/>
+            <Button Content="Perform Optimization" Command="{Binding OptimizeCommand}" Width="200" Margin="0,5,0,10"/>
+            <ScrollViewer Height="200">
+                <TextBlock Text="{Binding CalculationLog}" TextWrapping="Wrap"/>
+            </ScrollViewer>
         </StackPanel>
 
         <!-- Optimization and Dose Calculation Section -->
         <StackPanel Grid.Row="1" Grid.ColumnSpan="2" Orientation="Vertical" Margin="10">
-            <StackPanel Orientation="Horizontal" Margin="0,5,0,10">
+          <!--  <StackPanel Orientation="Horizontal" Margin="0,5,0,10">
                 <Button Content="Optimize" Command="{Binding OptimizeCommand}" Width="150"/>
                 <TextBlock Text="✔" Visibility="{Binding IsOptimizationSuccessful, Converter={StaticResource localBoolVisibilityConverter}}" Foreground="Green" Margin="10,0,0,0"/>
             </StackPanel>
@@ -96,16 +108,37 @@
             <StackPanel Orientation="Horizontal" Margin="0,5,0,10">
                 <Button Content="Calculate Dose" Command="{Binding CalculateDoseCommand}" Width="150"/>
                 <TextBlock Text="✔" Visibility="{Binding IsDoseCalculationSuccessful, Converter={StaticResource localBoolVisibilityConverter}}" Foreground="Green" Margin="10,0,0,0"/>
-            </StackPanel>
+            </StackPanel>-->
 
             <DataGrid ItemsSource="{Binding DoseMetrics}" AutoGenerateColumns="False" Height="200" Margin="0,5,0,10">
                 <DataGrid.Columns>
-                    <DataGridTextColumn Header="Structure ID" Binding="{Binding StructureID}"/>
+                    <DataGridTextColumn Header="Structure ID" Binding="{Binding StructureId}"/>
                     <DataGridTextColumn Header="Metric" Binding="{Binding Metric}"/>
                     <DataGridTextColumn Header="Tolerance" Binding="{Binding Tolerance}"/>
                     <DataGridTextColumn Header="Value" Binding="{Binding Value}"/>
                     <DataGridTextColumn Header="Evaluation" Binding="{Binding Evaluation}"/>
                 </DataGrid.Columns>
+                <!-- RowStyle for conditional formatting -->
+                <DataGrid.RowStyle>
+                    <Style TargetType="DataGridRow">
+                        <Style.Triggers>
+                            <!-- Example: Set background to Green if Evaluation is "Pass" -->
+                            <DataTrigger Binding="{Binding Evaluation}" Value="Pass">
+                                <Setter Property="Background" Value="LightGreen"/>
+                            </DataTrigger>
+
+                            <!-- Example: Set background to Red if Evaluation is "Fail" -->
+                            <DataTrigger Binding="{Binding Evaluation}" Value="Fail">
+                                <Setter Property="Background" Value="LightCoral"/>
+                            </DataTrigger>
+
+                            <!-- Example: Set background to Yellow if Evaluation is "Warning" -->
+                            <DataTrigger Binding="{Binding Evaluation}" Value="Warning">
+                                <Setter Property="Background" Value="LightYellow"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </DataGrid.RowStyle>
             </DataGrid>
         </StackPanel>
     </Grid>

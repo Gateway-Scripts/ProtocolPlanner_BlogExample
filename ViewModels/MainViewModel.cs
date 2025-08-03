@@ -3,6 +3,7 @@ using ProtocolPlanner.Models;
 using ProtocolPlanner.Services;
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -52,15 +53,76 @@ namespace ProtocolPlanner.ViewModels
 		}
 		public RelayCommand GeneratePlanCommand { get; private set; }
 
-		//constructor
+        public List<DVHEstimationModelSummary> RapidPlanModels { get; private set; }
+        private DVHEstimationModelSummary _selectedRapidPlanModel;
+
+        public DVHEstimationModelSummary SelectedRapidPlanModel
+        {
+            get { return _selectedRapidPlanModel; }
+            set {
+                SetProperty(ref _selectedRapidPlanModel,value);
+                OptimizeCommand.RaiseCanExecuteChanged();
+            }
+        }
+        public RelayCommand OptimizeCommand { get; private set; }
+        private string _calculationLog;
+
+        public string CalculationLog
+        {
+            get { return _calculationLog; }
+            set { SetProperty(ref _calculationLog,value); }
+        }
+        public ExternalPlanSetup AutoPlan { get; set; }
+        public ObservableCollection<MetricModel> DoseMetrics { get; private set; }
+        //constructor
         public MainViewModel(ScriptContext context, ClinicalTemplate clinicalTemplate)
         {
             _context = context;
             _clinicalProtocols = clinicalTemplate;
 			ClinicalProtocols = new List<Protocol>();
+            RapidPlanModels = new List<DVHEstimationModelSummary>();
+            DoseMetrics = new ObservableCollection<MetricModel>();
             GetClinicalProtocols();
+            GetRapidPlanModels();
             GeneratePlanCommand = new RelayCommand(GeneratePlan, CanGeneratePlan);
+            OptimizeCommand = new RelayCommand(OnOptimize, CanOptimize);
         }
+
+        private void GetRapidPlanModels()
+        {
+            foreach(var model in _context.Calculation.GetDvhEstimationModelSummaries())
+            {
+                RapidPlanModels.Add(model);
+            }
+        }
+
+        private void OnOptimize(object obj)
+        {
+            CalculationLog = "Starting Optimization...";
+            var dvhe_response =  _clinicalProtocols.OptimizeFromRapidPlanModel( _context.Calculation.GetDvhEstimationModelStructures(SelectedRapidPlanModel.ModelUID),
+                AutoPlan,
+                SelectedRapidPlanModel,
+                null,
+                null,
+                false);//false for testing.
+            CalculationLog += dvhe_response;
+            CalculationLog += "\nOptimization Complete.";
+            CalculationLog += "\nCalculating Dose";
+            AutoPlan.CalculateDose();
+            CalculationLog += "\nDose Calculation Complete.";
+            CalculationLog += "\nComparing Dose Metrics to Clinical Protocol.";
+            var doseMetrics = _clinicalProtocols.CompareProtocolDoseMetrics(AutoPlan, SelectedClinicalProtocol);
+            foreach(var metric in doseMetrics)
+            {
+                DoseMetrics.Add(new MetricModel(metric));
+            }
+        }
+
+        private bool CanOptimize(object arg)
+        {
+            return SelectedRapidPlanModel != null;
+        }
+
         /// <summary>
         /// Read clinical protocols from server. 
         /// </summary>
@@ -88,6 +150,7 @@ namespace ProtocolPlanner.ViewModels
                     null);//Machine Id
                 _clinicalProtocols.SetRx(planTemplate, autoPlan, "cGy");
                 MessageBox.Show("Plan Generated");
+                AutoPlan = autoPlan;
             }
         }
         /// <summary>
