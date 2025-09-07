@@ -19,6 +19,7 @@
         <!-- Define grid layout -->
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
         <Grid.ColumnDefinitions>
@@ -97,9 +98,13 @@
                 <TextBlock Text="{Binding CalculationLog}" TextWrapping="Wrap"/>
             </ScrollViewer>
         </StackPanel>
-
+        <!-- Progress bar-->
+        <ProgressBar Grid.Row="1" Grid.ColumnSpan="2" Height="30" Margin="10"
+                     Minimum="0" Maximum="100" Value="{Binding ProgressValue}" 
+                     />
+        
         <!-- Optimization and Dose Calculation Section -->
-        <StackPanel Grid.Row="1" Grid.ColumnSpan="2" Orientation="Vertical" Margin="10">
+        <StackPanel Grid.Row="2" Grid.ColumnSpan="2" Orientation="Vertical" Margin="10">
           <!--  <StackPanel Orientation="Horizontal" Margin="0,5,0,10">
                 <Button Content="Optimize" Command="{Binding OptimizeCommand}" Width="150"/>
                 <TextBlock Text="✔" Visibility="{Binding IsOptimizationSuccessful, Converter={StaticResource localBoolVisibilityConverter}}" Foreground="Green" Margin="10,0,0,0"/>

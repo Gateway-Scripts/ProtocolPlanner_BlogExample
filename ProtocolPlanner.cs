@@ -10,6 +10,9 @@ using VMS.TPS.Common.Model.Types;
 using ProtocolPlanner.Views;
 using ProtocolPlanner.ViewModels;
 using ClinicalTemplateReader;
+using System.Threading;
+using ProtocolPlanner.Services;
+using System.Windows.Threading;
 
 // TODO: Replace the following version attributes by creating AssemblyInfo.cs. You can do this in the properties of the Visual Studio project.
 [assembly: AssemblyVersion("1.0.0.1")]
@@ -28,14 +31,48 @@ namespace VMS.TPS
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        public void Execute(ScriptContext context, System.Windows.Window window, ScriptEnvironment environment)
+        public void Execute(ScriptContext context)
         {
             // TODO : Add here the code that is called when the script is launched from Eclipse.
-            var view = new MainView();
+            // The ESAPI worker needs to be created in the main thread
+            var esapiWorker = new ESAPIWorker(context);
+
+            // This new queue of tasks will prevent the script
+            // for exiting until the new window is closed
+            DispatcherFrame frame = new DispatcherFrame();
             ClinicalTemplate clinicalTemplate = new ClinicalTemplate("Master-AE.vic.com");
-            var viewModel = new MainViewModel(context, clinicalTemplate);
+
+            RunOnNewStaThread(() =>
+            {
+                // This method won't return until the window is closed
+                InitializeAndStartMainWindow(esapiWorker, clinicalTemplate);
+
+                // End the queue so that the script can exit
+                frame.Continue = false;
+            });
+
+            // Start the new queue, waiting until the window is closed
+            Dispatcher.PushFrame(frame);
+        }
+        private void RunOnNewStaThread(Action a)
+        {
+            Thread thread = new Thread(() => a());
+            thread.SetApartmentState(ApartmentState.STA);
+            thread.IsBackground = true;
+            thread.Start();
+        }
+        private void InitializeAndStartMainWindow(ESAPIWorker esapiWorker, ClinicalTemplate template)
+        {
+            var viewModel = new MainViewModel(esapiWorker, template);
+            var view = new MainView();
             view.DataContext = viewModel;
+            Window window = new Window()
+            {
+                Height = 650,
+                Width = 850
+            };
             window.Content = view;
+            window.ShowDialog();
         }
     }
 }

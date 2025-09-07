@@ -9,6 +9,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Data;
 using VMS.TPS.Common.Model.API;
 
 [assembly: ESAPIScript(IsWriteable =true)]
@@ -17,7 +18,6 @@ namespace ProtocolPlanner.ViewModels
     public class MainViewModel:ViewModelBase
     {
 		//private fields
-        private ScriptContext _context;
         private ClinicalTemplate _clinicalProtocols;
 		//properties
         public List<Protocol> ClinicalProtocols { get; set; }
@@ -53,7 +53,7 @@ namespace ProtocolPlanner.ViewModels
 		}
 		public RelayCommand GeneratePlanCommand { get; private set; }
 
-        public List<DVHEstimationModelSummary> RapidPlanModels { get; private set; }
+        public ObservableCollection<DVHEstimationModelSummary> RapidPlanModels { get; private set; }
         private DVHEstimationModelSummary _selectedRapidPlanModel;
 
         public DVHEstimationModelSummary SelectedRapidPlanModel
@@ -72,16 +72,29 @@ namespace ProtocolPlanner.ViewModels
             get { return _calculationLog; }
             set { SetProperty(ref _calculationLog,value); }
         }
+        private int _progressValue;
+
+        public int ProgressValue
+        {
+            get { return _progressValue; }
+            set { SetProperty(ref _progressValue,value); }
+        }
+
         public ExternalPlanSetup AutoPlan { get; set; }
         public ObservableCollection<MetricModel> DoseMetrics { get; private set; }
         //constructor
-        public MainViewModel(ScriptContext context, ClinicalTemplate clinicalTemplate)
+        private ESAPIWorker _esapiWorker;
+        private readonly object _rapidPlanModelsLockObject = new object();
+        private readonly object _doseMetricsLockObject = new object();
+        public MainViewModel(ESAPIWorker esapiWorker, ClinicalTemplate clinicalTemplate)
         {
-            _context = context;
+            _esapiWorker = esapiWorker;
             _clinicalProtocols = clinicalTemplate;
 			ClinicalProtocols = new List<Protocol>();
-            RapidPlanModels = new List<DVHEstimationModelSummary>();
+            RapidPlanModels = new ObservableCollection<DVHEstimationModelSummary>();
+            BindingOperations.EnableCollectionSynchronization(RapidPlanModels, _rapidPlanModelsLockObject);
             DoseMetrics = new ObservableCollection<MetricModel>();
+            BindingOperations.EnableCollectionSynchronization(DoseMetrics, _doseMetricsLockObject);
             GetClinicalProtocols();
             GetRapidPlanModels();
             GeneratePlanCommand = new RelayCommand(GeneratePlan, CanGeneratePlan);
@@ -90,37 +103,48 @@ namespace ProtocolPlanner.ViewModels
 
         private void GetRapidPlanModels()
         {
-            foreach(var model in _context.Calculation.GetDvhEstimationModelSummaries())
+            _esapiWorker.Run(scrptx =>
             {
-                RapidPlanModels.Add(model);
-            }
+                foreach (var model in scrptx.Calculation.GetDvhEstimationModelSummaries())
+                {
+                    RapidPlanModels.Add(model);
+                }
+            });
         }
 
         private void OnOptimize(object obj)
         {
-            CalculationLog = "Starting Optimization...";
-            var dvhe_response =  _clinicalProtocols.OptimizeFromRapidPlanModel( _context.Calculation.GetDvhEstimationModelStructures(SelectedRapidPlanModel.ModelUID),
-                AutoPlan,
-                SelectedRapidPlanModel,
-                null,
-                null,
-                false);//false for testing.
-            CalculationLog += dvhe_response;
-            CalculationLog += "\nOptimization Complete.";
-            CalculationLog += "\nCalculating Dose";
-            AutoPlan.CalculateDose();
-            CalculationLog += "\nDose Calculation Complete.";
-            CalculationLog += "\nComparing Dose Metrics to Clinical Protocol.";
-            var doseMetrics = _clinicalProtocols.CompareProtocolDoseMetrics(AutoPlan, SelectedClinicalProtocol);
-            foreach(var metric in doseMetrics)
+            _esapiWorker.Run(scrptx =>
             {
-                DoseMetrics.Add(new MetricModel(metric));
-            }
+                CalculationLog = "Starting Optimization...";
+                ProgressValue = 10;//10
+                var dvhe_response = _clinicalProtocols.OptimizeFromRapidPlanModel(scrptx.Calculation.GetDvhEstimationModelStructures(SelectedRapidPlanModel.ModelUID),
+                    AutoPlan,
+                    SelectedRapidPlanModel,
+                    null,
+                    null,
+                    false);//false for testing.
+                ProgressValue += 50;//60
+                CalculationLog += dvhe_response;
+                CalculationLog += "\nOptimization Complete.";
+                CalculationLog += "\nCalculating Dose";
+                AutoPlan.CalculateDose();
+                ProgressValue += 30;//90
+                CalculationLog += "\nDose Calculation Complete.";
+                CalculationLog += "\nComparing Dose Metrics to Clinical Protocol.";
+                var doseMetrics = _clinicalProtocols.CompareProtocolDoseMetrics(AutoPlan, SelectedClinicalProtocol);
+                foreach (var metric in doseMetrics)
+                {
+                    DoseMetrics.Add(new MetricModel(metric));
+                }
+                ProgressValue += 10;//100
+
+            });
         }
 
         private bool CanOptimize(object arg)
         {
-            return SelectedRapidPlanModel != null;
+            return true;
         }
 
         /// <summary>
@@ -139,19 +163,22 @@ namespace ProtocolPlanner.ViewModels
         /// <param name="obj">NA</param>
         private void GeneratePlan(object obj)
         {
-            if(_context.Patient!=null && _context.StructureSet != null)
+            _esapiWorker.Run(scrptx =>
             {
-                _context.Patient.BeginModifications();
-                var planTemplate = SelectedClinicalProtocol.Phases.First().PlanTemplate;
-                var autoPlan = _clinicalProtocols.GeneratePlanFromTemplate(null, //Course
-                    _context.StructureSet, //Structure Set
-                   planTemplate, //Plan Template
-                    null, //target ID
-                    null);//Machine Id
-                _clinicalProtocols.SetRx(planTemplate, autoPlan, "cGy");
-                MessageBox.Show("Plan Generated");
-                AutoPlan = autoPlan;
-            }
+                if (scrptx.Patient != null && scrptx.StructureSet != null)
+                {
+                    scrptx.Patient.BeginModifications();
+                    var planTemplate = SelectedClinicalProtocol.Phases.First().PlanTemplate;
+                    var autoPlan = _clinicalProtocols.GeneratePlanFromTemplate(null, //Course
+                        scrptx.StructureSet, //Structure Set
+                       planTemplate, //Plan Template
+                        null, //target ID
+                        null);//Machine Id
+                    _clinicalProtocols.SetRx(planTemplate, autoPlan, "cGy");
+                    MessageBox.Show("Plan Generated");
+                    AutoPlan = autoPlan;
+                }
+            });
         }
         /// <summary>
         /// Check to determine if plan can be generated. 
@@ -160,7 +187,7 @@ namespace ProtocolPlanner.ViewModels
         /// <returns></returns>
         private bool CanGeneratePlan(object arg)
         {
-            return SelectedClinicalProtocol != null;
+            return SelectedClinicalProtocol!=null;
         }
     }
 }
