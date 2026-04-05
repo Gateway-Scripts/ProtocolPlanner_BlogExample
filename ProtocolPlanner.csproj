@@ -7,7 +7,7 @@
     <OutputType>library</OutputType>
     <AppDesignerFolder>Properties</AppDesignerFolder>
     <RootNamespace>ProtocolPlanner</RootNamespace>
-    <AssemblyName>ProtocolPlanner.esapi</AssemblyName>
+    <AssemblyName>ProtocolPlanner5.esapi</AssemblyName>
     <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
     <FileAlignment>512</FileAlignment>
     <ProjectTypeGuids>{60dc8134-eba5-43b8-bcc9-bb4bc16c2548};{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}</ProjectTypeGuids>
@@ -32,9 +32,8 @@
     <WarningLevel>4</WarningLevel>
   </PropertyGroup>
   <ItemGroup>
-    <Reference Include="ClinicalTemplateReader, Version=2.0.0.2, Culture=neutral, processorArchitecture=AMD64">
-      <SpecificVersion>False</SpecificVersion>
-      <HintPath>..\..\..\ClinicalTemplateReader_Update\ClinicalTemplateReader\bin\Debug\ClinicalTemplateReader.dll</HintPath>
+    <Reference Include="ClinicalTemplateReader">
+      <HintPath>..\ClinicalTemplateReader\ClinicalTemplateReader\bin\Debug\ClinicalTemplateReader.dll</HintPath>
     </Reference>
     <Reference Include="System" />
     <Reference Include="System.Data" />
@@ -63,6 +62,7 @@
     <Compile Include="Models\ClinicalProtocolModel.cs" />
     <Compile Include="Models\MetricModel.cs" />
     <Compile Include="ProtocolPlanner.cs" />
+    <Compile Include="Services\ESAPIOutputListener.cs" />
     <Compile Include="Services\ESAPIWorker.cs" />
     <Compile Include="Services\ViewModelBase.cs" />
     <Compile Include="ViewModels\MainViewModel.cs" />

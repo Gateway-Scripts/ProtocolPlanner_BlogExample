@@ -4,6 +4,7 @@ using ProtocolPlanner.Services;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Diagnostics;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -79,6 +80,21 @@ namespace ProtocolPlanner.ViewModels
             get { return _progressValue; }
             set { SetProperty(ref _progressValue,value); }
         }
+        private int _optimizationProgressValue;
+
+        public int OptimizationValue
+        {
+            get { return _optimizationProgressValue; }
+            set { SetProperty(ref _optimizationProgressValue, value); }
+        }
+        private int _dvhEstimationValue;
+
+        public int DVHEstimationValue
+        {
+            get { return _dvhEstimationValue; }
+            set { SetProperty(ref _dvhEstimationValue,value); }
+        }
+
 
         public ExternalPlanSetup AutoPlan { get; set; }
         public ObservableCollection<MetricModel> DoseMetrics { get; private set; }
@@ -116,29 +132,58 @@ namespace ProtocolPlanner.ViewModels
         {
             _esapiWorker.Run(scrptx =>
             {
-                CalculationLog = "Starting Optimization...";
-                ProgressValue = 10;//10
-                var dvhe_response = _clinicalProtocols.OptimizeFromRapidPlanModel(scrptx.Calculation.GetDvhEstimationModelStructures(SelectedRapidPlanModel.ModelUID),
-                    AutoPlan,
-                    SelectedRapidPlanModel,
-                    null,
-                    null,
-                    false);//false for testing.
-                ProgressValue += 50;//60
-                CalculationLog += dvhe_response;
-                CalculationLog += "\nOptimization Complete.";
-                CalculationLog += "\nCalculating Dose";
-                AutoPlan.CalculateDose();
-                ProgressValue += 30;//90
-                CalculationLog += "\nDose Calculation Complete.";
-                CalculationLog += "\nComparing Dose Metrics to Clinical Protocol.";
-                var doseMetrics = _clinicalProtocols.CompareProtocolDoseMetrics(AutoPlan, SelectedClinicalProtocol);
-                foreach (var metric in doseMetrics)
+                ESAPIOutputListener listener = null;
+                try
                 {
-                    DoseMetrics.Add(new MetricModel(metric));
-                }
-                ProgressValue += 10;//100
+                    listener = new ESAPIOutputListener(message =>
+                    {
+                        if (message.StartsWith("Progress"))
+                        {
+                            DVHEstimationValue = Convert.ToInt16(message.Split(' ').Last().TrimEnd('%'));
+                        }
+                        else
+                        {
+                        if (message.StartsWith("Iteration"))
+                            {
+                                OptimizationValue += 25;
+                            }
+                            CalculationLog += "\n" + message;
 
+                        }
+                    });
+                    Trace.Listeners.Add(listener);
+
+                    CalculationLog = "Starting Optimization...";
+                    ProgressValue = 10;//10
+                    var dvhe_response = _clinicalProtocols.OptimizeFromRapidPlanModel(scrptx.Calculation.GetDvhEstimationModelStructures(SelectedRapidPlanModel.ModelUID),
+                        AutoPlan,
+                        SelectedRapidPlanModel,
+                        null,
+                        null,
+                        false);//false for testing.
+                    ProgressValue += 50;//60
+                    CalculationLog += dvhe_response;
+                    CalculationLog += "\nOptimization Complete.";
+                    CalculationLog += "\nCalculating Dose";
+                    AutoPlan.CalculateDose();
+                    ProgressValue += 30;//90
+                    CalculationLog += "\nDose Calculation Complete.";
+                    CalculationLog += "\nComparing Dose Metrics to Clinical Protocol.";
+                    var doseMetrics = _clinicalProtocols.CompareProtocolDoseMetrics(AutoPlan, SelectedClinicalProtocol);
+                    foreach (var metric in doseMetrics)
+                    {
+                        DoseMetrics.Add(new MetricModel(metric));
+                    }
+                    ProgressValue += 10;//100
+                }
+                finally
+                {
+                    if (listener != null)
+                    {
+                        Trace.Listeners.Remove(listener);
+                        listener.Dispose();
+                    }
+                }
             });
         }
 

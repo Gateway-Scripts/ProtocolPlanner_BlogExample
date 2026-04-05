@@ -68,8 +68,8 @@ namespace VMS.TPS
             view.DataContext = viewModel;
             Window window = new Window()
             {
-                Height = 650,
-                Width = 850
+                Height = 850,
+                Width = 1050
             };
             window.Content = view;
             window.ShowDialog();
